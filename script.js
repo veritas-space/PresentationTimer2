@@ -332,8 +332,21 @@ function startTimer() {
   if (state.running) return;                 // 二重起動防止
   state.running = true;
   state.intervalId = setInterval(tick, 1000);
+  updateToggleButton();
 }
  
+// 開始／停止の共用ボタン：停止中＝「開始」（緑）／計測中＝「停止」（赤）。超過中も計測中は「停止」
+function updateToggleButton() {
+  const btn = $('btnToggle');
+  btn.classList.toggle('is-running', state.running);
+  btn.setAttribute('aria-label', state.running ? '停止' : '開始');
+}
+
+function toggleRun() {
+  if (state.running) stopTimer();
+  else startTimer();
+}
+
 // 9.2 停止
 function stopTimer() {
   if (state.intervalId !== null) {
@@ -341,6 +354,7 @@ function stopTimer() {
     state.intervalId = null;
   }
   state.running = false;
+  updateToggleButton();
   // remainingSec / overtimeSec / overtime / firedFlags は保持する
 }
  
@@ -829,7 +843,7 @@ function onKeyDown(e) {
   if (e.key === 'Tab') { showControls(); return; }
 
   const actions = {
-    Space:  () => { if (state.running) stopTimer(); else startTimer(); },
+    Space:  toggleRun,
     KeyM:   () => { if (!$('btnMode').disabled) toggleMode(); },
     KeyR:   resetTimer,
     KeyF:   exitFullscreen,
@@ -912,8 +926,7 @@ function init() {
   uiState.language = MODE_LABELS[$('langSelect').value] ? $('langSelect').value : DEFAULT_LANGUAGE;
  
   // 手順7: ボタンのイベント登録
-  $('btnStart').addEventListener('click', startTimer);
-  $('btnStop').addEventListener('click', stopTimer);
+  $('btnToggle').addEventListener('click', toggleRun);   // 開始／停止の共用ボタン
   $('btnMode').addEventListener('click', toggleMode);
   $('btnReset').addEventListener('click', resetTimer);
   $('btnApplySettings').addEventListener('click', applySettings);

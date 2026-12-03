@@ -98,7 +98,7 @@ body {
 
 #controlButtons {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);       /* 開始／停止（共用）・モード・リセット */
   gap: 16px;
   padding: 22px 12px 22px;
   background: linear-gradient(#05070C, #0B1220);
@@ -123,8 +123,12 @@ body {
 .btn svg { width: 64px; height: 64px; fill: currentColor; }
 .btn-mode svg, .btn-reset svg { fill: none; }
 
-.btn-start { background: linear-gradient(#2FAE5B, #1C7A3C); }
-.btn-stop  { background: linear-gradient(#F0504A, #C42A28); }
+.btn-toggle { background: linear-gradient(#2FAE5B, #1C7A3C); }                /* 停止中：開始（緑） */
+.btn-toggle.is-running { background: linear-gradient(#F0504A, #C42A28); }      /* 計測中：停止（赤） */
+.btn-toggle .ico-stop, .btn-toggle .lbl-stop { display: none; }
+.btn-toggle.is-running .ico-start, .btn-toggle.is-running .lbl-start { display: none; }
+.btn-toggle.is-running .ico-stop { display: block; }
+.btn-toggle.is-running .lbl-stop { display: inline; }
 .btn-mode  { background: linear-gradient(#2C86F0, #1559C4); }
 .btn-reset { background: linear-gradient(#6E7484, #4A4F5C); }
 
@@ -172,9 +176,18 @@ body {
   flex-direction: column;
   padding: 26px 26px 20px 30px;
   border-left: 1px solid #1E2635;
+  line-height: 1.2;                    /* フォントの違いで高さが変わらないよう固定（下側が見切れないように） */
 }
 
-.settings-block { margin-bottom: 26px; }
+/* アドバンスドの3ブロックは、空いた高さに合わせて等間隔に配置する */
+#advancedSettings {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding-bottom: 12px;
+}
+.settings-block { margin-bottom: 0; }
 
 .block-head {
   display: flex;
@@ -406,6 +419,8 @@ body.ui-simple:not(.is-fullscreen) .btn {
   font-size: 32px;
 }
 body.ui-simple:not(.is-fullscreen) .btn svg { width: 40px; height: 40px; }
+body.ui-simple:not(.is-fullscreen) .btn-toggle { height: 124px; font-size: 40px; gap: 14px; }
+body.ui-simple:not(.is-fullscreen) .btn-toggle svg { width: 48px; height: 48px; }
 
 body.ui-simple:not(.is-fullscreen) #settingsPanel {
   grid-column: 2;
@@ -530,7 +545,7 @@ body.is-fullscreen #controlButtons {
   bottom: 1vh;
   transform: translateX(-50%);
   width: min(94vw, 960px);
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 1vw;
   padding: 0;
   background: none;
@@ -539,7 +554,7 @@ body.is-fullscreen #controlButtons {
   transition: opacity 0.2s, visibility 0.2s;
 }
 body.is-fullscreen.show-controls #controlButtons { visibility: visible; opacity: 1; }
-body.ui-simple.is-fullscreen #controlButtons { grid-template-columns: repeat(4, 1fr); }   /* シンプルは「モード」ボタンなし */
+body.ui-simple.is-fullscreen #controlButtons { grid-template-columns: repeat(3, 1fr); }   /* シンプルは「モード」ボタンなし */
 body.is-fullscreen .btn {
   height: 8vh;
   min-height: 36px;
@@ -573,11 +588,10 @@ body.is-fullscreen #btnFsExit { display: flex; }
     </div>
 
     <div id="controlButtons">
-      <button type="button" id="btnStart" class="btn btn-start">
-        <svg width="64" height="64" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg><span>開始</span>
-      </button>
-      <button type="button" id="btnStop" class="btn btn-stop">
-        <svg width="64" height="64" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/></svg><span>停止</span>
+      <button type="button" id="btnToggle" class="btn btn-toggle" aria-label="開始">
+        <svg class="ico-start" width="64" height="64" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg>
+        <svg class="ico-stop" width="64" height="64" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/></svg>
+        <span class="lbl-start">開始</span><span class="lbl-stop">停止</span>
       </button>
       <button type="button" id="btnMode" class="btn btn-mode">
         <svg width="64" height="64" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h14l-4-4"/><path d="M20 15H6l4 4"/></svg><span>モード</span>
@@ -733,6 +747,6 @@ body.is-fullscreen #btnFsExit { display: flex; }
 </div><!-- /#integratedPanel -->
 </div><!-- /#panelFrame -->
 
-<script src="script.js?v=5.0"></script>
+<script src="script.js?v=5.1"></script>
 </body>
 </html>
