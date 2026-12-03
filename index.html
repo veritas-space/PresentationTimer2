@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>発表タイマー</title>
+<!-- スタイルはこのファイルに埋め込み（外部の style.css は使用しない） -->
+<style>
+/* =========================================================
+   発表タイマー style.css（統合パネル版）
+   表示パネル・操作ボタン・言語バー・設定パネルを1枚の統合パネルにまとめ、
+   統合パネル全体を --scale（JSが書き換える）で一括して拡大・縮小する。
+   ========================================================= */
+
+:root {
+  --color-panel-bg:    #000000;
+  --color-pres-normal: #5AFF07;
+  --color-qa-normal:   #FEFF15;
+  --color-disc-normal: #19D3FF;
+  --color-overtime:    #F80201;
+  --color-page-bg:     #1A1A1A;
+  --color-handle:      #AAAAAA;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 32px 24px 64px;
+  background: var(--color-page-bg);
+  color: #FFFFFF;
+  font-family: "Yu Gothic", "YuGothic", "Hiragino Kaku Gothic ProN", "Meiryo", "Noto Sans CJK JP", sans-serif;
+  width: max-content;      /* 拡大して画面幅を超えたら横スクロール */
+  min-width: 100%;
+}
+
+/* =========================================================
+   統合パネル（基準サイズ 1400px 幅。zoom で全体を一括スケール）
+   ========================================================= */
+
+#panelFrame {
+  width: max-content;
+  margin: 0 auto;
+}
+
+#integratedPanel {
+  --scale: 1;
+  zoom: var(--scale);
+  position: relative;
+  width: 1400px;                       /* BASE_PANEL_WIDTH と一致させる */
+  height: 788px;                       /* シンプル／アドバンスドとも同じ外枠（16:9） */
+  display: flex;
+  background: var(--color-panel-bg);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+/* ---------- 左：表示エリア ---------- */
+
+#mainArea {
+  flex: 0 0 880px;
+  display: flex;
+  flex-direction: column;
+}
+
+#displayPanel {
+  flex: 1;                             /* 統合パネルの高さの残りを時間表示に使う */
+  min-height: 400px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding-top: 10px;
+}
+
+#timeDisplay {
+  font-weight: bold;
+  font-size: 238px;
+  line-height: 1.0;
+  color: var(--color-pres-normal);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 2px;
+  user-select: none;
+}
+
+#modeLabel {
+  font-weight: bold;
+  font-size: 80px;
+  line-height: 1.1;
+  margin-top: 18px;
+  color: var(--color-pres-normal);
+  user-select: none;
+}
+
+#displayPanel.caption-off #modeLabel { display: none; }
+
+/* ---------- 操作ボタン ---------- */
+
+#controlButtons {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  padding: 22px 12px 22px;
+  background: linear-gradient(#05070C, #0B1220);
+}
+
+.btn {
+  height: 166px;
+  border: 1px solid rgba(255,255,255,0.18);
+  border-radius: 12px;
+  color: #FFFFFF;
+  font-family: inherit;
+  font-size: 36px;
+  font-weight: bold;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.25), 0 4px 10px rgba(0,0,0,0.5);
+}
+.btn svg { width: 64px; height: 64px; fill: currentColor; }
+.btn-mode svg, .btn-reset svg { fill: none; }
+
+.btn-start { background: linear-gradient(#2FAE5B, #1C7A3C); }
+.btn-stop  { background: linear-gradient(#F0504A, #C42A28); }
+.btn-mode  { background: linear-gradient(#2C86F0, #1559C4); }
+.btn-reset { background: linear-gradient(#6E7484, #4A4F5C); }
+
+.btn:hover  { filter: brightness(1.12); }
+.btn:active { transform: translateY(1px); }
+.btn:disabled { opacity: 0.35; cursor: not-allowed; filter: none; }
+
+/* ---------- 言語バー ---------- */
+
+#languageSelector {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 20px;
+  background: #0B1220;
+  border-top: 2px solid #1C2A44;
+  font-size: 24px;
+  white-space: nowrap;                 /* 1行に収める */
+  color: #C9D1DE;
+}
+#languageSelector .globe { width: 34px; height: 34px; color: #C9D1DE; }
+#languageSelector select {
+  font-family: inherit;
+  font-size: 24px;
+  font-weight: bold;
+  color: #FFFFFF;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 2px 4px;
+  cursor: pointer;
+}
+#languageSelector select:hover { border-color: #3A4C6E; }
+#languageSelector select option { color: #000; }
+#languageSelector .divider { color: #56627A; margin: 0 6px; }
+.caption-toggle { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font-weight: bold; }
+.caption-toggle input { width: 28px; height: 28px; accent-color: #2C86F0; cursor: pointer; }
+
+/* ---------- 右：設定エリア ---------- */
+
+#settingsPanel {
+  position: relative;
+  flex: 0 0 520px;
+  display: flex;
+  flex-direction: column;
+  padding: 26px 26px 20px 30px;
+  border-left: 1px solid #1E2635;
+}
+
+.settings-block { margin-bottom: 26px; }
+
+.block-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 8px;
+}
+
+.mode-toggle input { width: 30px; height: 30px; accent-color: #FFFFFF; cursor: pointer; }  /* 有効／無効チェックは白 */
+
+.mode-bar { width: 22px; height: 54px; border-radius: 11px; }
+.mode-pres .mode-bar { background: var(--color-pres-normal); }
+.mode-qa   .mode-bar { background: var(--color-qa-normal); }
+.mode-dis  .mode-bar { background: var(--color-disc-normal); }
+
+.mode-name { font-size: 40px; flex: 1; white-space: nowrap; }
+
+/* 「MM:SS」形式の時間入力：キーボード入力と ▲▼（スピンボタン）クリックの両方に対応 */
+.time-field { display: inline-flex; align-items: baseline; }
+.time-field input {
+  width: 1.3em;
+  font-family: inherit;
+  font-size: 46px;
+  color: #FFFFFF;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  text-align: center;
+  padding: 0;
+  font-variant-numeric: tabular-nums;
+}
+.time-field .colon { font-size: 46px; }
+.time-field.small input, .time-field.small .colon { font-size: 24px; }
+.time-field input:hover { border-bottom-color: #3A4C6E; }
+.time-field input:focus { outline: none; border-bottom-color: #2C86F0; background: #101828; }
+.time-field input { -moz-appearance: textfield; appearance: textfield; }
+.time-field input::-webkit-outer-spin-button,
+.time-field input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* ▲▼ボタン（マウスを乗せる／入力中に数字の上下へ重ねて表示。配置は崩さない） */
+.spin-wrap { position: relative; display: inline-block; }
+.spin-btn {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 1.1em;
+  height: 0.5em;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: #2C86F0;
+  color: #FFFFFF;
+  font-size: inherit;
+  line-height: 0;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.spin-btn svg { width: 0.4em; height: 0.4em; fill: currentColor; }
+.spin-up   { top: -0.42em; }
+.spin-down { bottom: -0.42em; }
+.time-field .spin-wrap { font-size: 46px; }
+.time-field.small .spin-wrap { font-size: 24px; }
+.spin-wrap:hover .spin-btn,
+.spin-wrap:focus-within .spin-btn { opacity: 1; pointer-events: auto; }
+.spin-btn:hover { filter: brightness(1.2); }
+.settings-block.is-disabled .spin-btn { display: none; }
+
+.bell-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 4px 82px;
+  font-size: 24px;
+}
+.bell-row .check { display: inline-flex; align-items: center; gap: 10px; width: 120px; cursor: pointer; }
+.bell-row .check input { width: 22px; height: 22px; cursor: pointer; accent-color: #2C86F0; }
+.bell-row .sep { margin-right: 4px; }
+.bell-row .mae { margin: 0 8px 0 4px; }
+.bell-row select {
+  font-family: inherit;
+  font-size: 16px;
+  padding: 2px 4px;
+  border-radius: 4px;
+  border: 1px solid #99A2B2;
+  background: #FFFFFF;
+  color: #1A1A2E;
+}
+
+/* 無効モードの設定ブロック：ブロック全体をグレーアウト（チェックボックスのみ操作可能） */
+.settings-block.is-disabled { color: #6B6B6B; }
+.settings-block.is-disabled .mode-bar { background: #555555; }
+.settings-block.is-disabled .mode-name,
+.settings-block.is-disabled .time-field,
+.settings-block.is-disabled .time-field input,
+.settings-block.is-disabled .bell-row { color: #6B6B6B; opacity: 0.6; }
+.settings-block.is-disabled .bell-row select { background: #9A9A9A; }
+
+#applyRow {
+  margin-top: auto;
+  min-height: 66px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+}
+/* エラー文：設定欄の下端に重ねて表示（空のときは出さない。パネルの大きさは変えない） */
+#settingsError {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  bottom: 84px;
+  z-index: 5;
+  margin: 0;
+  padding: 8px 12px;
+  color: #FF9A8F;
+  background: #2A0F0F;
+  border: 1px solid #FF6B5E;
+  border-radius: 8px;
+  font-size: 16px;
+  font-weight: bold;
+  line-height: 1.3;
+}
+#settingsError:empty { display: none; }
+
+/* シンプル／アドバンスドの切替スイッチ（設定反映ボタンの左横） */
+#modeSwitch {
+  display: flex;
+  flex: 0 0 auto;
+  border: 1px solid #2A3550;
+  border-radius: 8px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+#modeSwitch button {
+  font-family: inherit;
+  font-size: 17px;
+  height: 50px;
+  padding: 0 16px;
+  border: none;
+  background: #101828;
+  color: #9AA6BC;
+  cursor: pointer;
+}
+#modeSwitch button[aria-pressed="true"] { background: #2A3550; color: #FFFFFF; font-weight: bold; }
+#modeSwitch button:not([aria-pressed="true"]):hover { color: #FFFFFF; }
+#btnApplySettings {
+  white-space: nowrap;
+  font-family: inherit;
+  font-size: 28px;
+  padding: 12px 28px;
+  color: #FFFFFF;
+  background: #1F6E8C;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+}
+#btnApplySettings:hover { filter: brightness(1.15); }
+
+/* ---------- リサイズハンドル（統合パネルの右下角） ---------- */
+
+#resizeHandle {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 28px;
+  height: 28px;
+  cursor: nwse-resize;
+  touch-action: none;
+  background:
+    linear-gradient(315deg, transparent 0 6px,  var(--color-handle) 6px 8px,  transparent 8px 100%),
+    linear-gradient(315deg, transparent 0 12px, var(--color-handle) 12px 14px, transparent 14px 100%),
+    linear-gradient(315deg, transparent 0 18px, var(--color-handle) 18px 20px, transparent 20px 100%);
+}
+
+button:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 3px solid #7FB2E5;
+  outline-offset: 2px;
+}
+
+/* zoom 非対応ブラウザ用：transform で統合パネル全体を拡大・縮小（JS が .no-zoom を付ける） */
+#panelFrame.no-zoom { position: relative; overflow: hidden; }
+#panelFrame.no-zoom #integratedPanel { zoom: 1; transform: scale(var(--scale)); transform-origin: 0 0; }
+
+/* =========================================================
+   シンプルモード（起動時の既定）
+   body に .ui-simple が付いている間の見た目。外枠は 1400×788 のままで、
+   左 1060px＝時間表示、右 340px＝操作ボタン＋設定。
+   ========================================================= */
+
+#simpleSettings { display: none; }
+body.ui-simple #advancedSettings { display: none; }
+body.ui-simple #btnMode,
+body.ui-simple #languageSelector { display: none; }
+
+body.ui-simple:not(.is-fullscreen) #integratedPanel {
+  display: grid;
+  grid-template-columns: 1060px 340px;
+  grid-template-rows: auto 1fr;
+}
+body.ui-simple:not(.is-fullscreen) #mainArea { display: contents; }
+
+body.ui-simple:not(.is-fullscreen) #displayPanel {
+  grid-column: 1;
+  grid-row: 1 / 3;
+  padding-top: 0;
+  justify-content: center;
+}
+body.ui-simple:not(.is-fullscreen) #timeDisplay { font-size: 360px; white-space: nowrap; }
+
+body.ui-simple:not(.is-fullscreen) #controlButtons {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 22px 20px 0;
+  background: #070B14;
+  border-left: 1px solid #1E2635;
+}
+body.ui-simple:not(.is-fullscreen) .btn {
+  height: 92px;
+  flex-direction: row;
+  gap: 12px;
+  font-size: 32px;
+}
+body.ui-simple:not(.is-fullscreen) .btn svg { width: 40px; height: 40px; }
+
+body.ui-simple:not(.is-fullscreen) #settingsPanel {
+  grid-column: 2;
+  grid-row: 2;
+  flex: none;
+  padding: 10px 20px 20px;
+  background: #070B14;
+  border-left: 1px solid #1E2635;
+}
+body.ui-simple:not(.is-fullscreen) #settingsError { left: 12px; right: 12px; bottom: 80px; }
+body.ui-simple #applyRow { min-height: 60px; gap: 8px; justify-content: space-between; }
+body.ui-simple #modeSwitch button { font-size: 14px; height: 58px; padding: 0 10px; }
+body.ui-simple #btnApplySettings { flex: 1; font-size: 18px; padding: 0; height: 60px; }
+
+#simpleSettingsBox {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 10px;
+  padding-top: 16px;
+  border-top: 1px solid #1E2635;
+}
+body.ui-simple #simpleSettings { display: block; }
+.simple-time-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 20px;
+  color: #C9D1DE;
+}
+#simpleSettings .time-field { font-variant-numeric: tabular-nums; }
+#simpleSettings .simple-time-row .time-field input,
+#simpleSettings .simple-time-row .time-field .colon,
+#simpleSettings .simple-time-row .time-field .spin-wrap { font-size: 40px; }
+#simpleSettings .time-field.small input,
+#simpleSettings .time-field.small .colon,
+#simpleSettings .time-field.small .spin-wrap { font-size: 23px; }
+#simpleSettings .time-field input { width: 1.25em; border-bottom-color: #3A4C6E; }
+#simpleSettings .bell-row {
+  margin: 0;
+  gap: 5px;
+  font-size: 18px;
+  color: #C9D1DE;
+  white-space: nowrap;
+}
+#simpleSettings .bell-row .check { gap: 4px; width: 84px; }
+#simpleSettings .bell-row .check input { width: 20px; height: 20px; margin: 0; }
+#simpleSettings .bell-row .sep { display: none; }
+#simpleSettings .bell-row .mae { margin: 0; font-size: 17px; }
+#simpleSettings .bell-row select { font-size: 15px; padding: 2px; }
+#simpleSettings .bell-row .note { font-size: 17px; }
+#simpleSettings .bell-row.is-off { color: #6B7487; }
+#simpleSettings .bell-row.is-off .time-field input { color: #6B7487; }
+#simpleSettings .bell-row.is-off select { opacity: 0.6; }
+
+/* =========================================================
+   全画面表示
+   ========================================================= */
+
+/* 通常画面の全画面アイコン（目立たせない。マウスを乗せた時・キーボード選択時だけ明るくする） */
+#displayPanel { position: relative; }
+#btnFsEnter {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  width: 32px;
+  height: 32px;
+  padding: 4px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #5C6370;
+  cursor: pointer;
+}
+#btnFsEnter svg { display: block; width: 24px; height: 24px; }
+#btnFsEnter:hover, #btnFsEnter:focus-visible { color: #E0E4EC; }
+
+#btnFsExit { display: none; }
+
+/* ここから全画面中の指定（JS が body に .is-fullscreen を付ける） */
+body.is-fullscreen {
+  padding: 0;
+  width: auto;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--color-panel-bg);
+  cursor: none;
+}
+body.is-fullscreen.show-controls { cursor: default; }
+body.is-fullscreen #panelFrame {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  width: auto !important;              /* zoom 非対応時に JS が付ける大きさを打ち消す */
+  height: auto !important;
+}
+body.is-fullscreen #integratedPanel {
+  zoom: 1 !important;                  /* 通常画面の倍率は使わない（値は保持される） */
+  transform: none !important;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+body.is-fullscreen #settingsPanel,
+body.is-fullscreen #languageSelector,
+body.is-fullscreen #resizeHandle,
+body.is-fullscreen #btnFsEnter { display: none; }
+body.is-fullscreen #integratedPanel { display: flex; }
+body.is-fullscreen #mainArea { display: flex; flex: 1 1 auto; position: relative; min-width: 0; }
+body.is-fullscreen #displayPanel { min-height: 0; padding: 0; }
+
+body.is-fullscreen #timeDisplay { font-size: min(30vw, 56vh); white-space: nowrap; }
+body.is-fullscreen #timeDisplay.is-long { font-size: min(24vw, 56vh); }   /* 100分以上 */
+body.is-fullscreen #modeLabel { font-size: min(8vw, 15vh); margin-top: 2vh; white-space: nowrap; }
+body.is-fullscreen #displayPanel.caption-off #timeDisplay { font-size: min(32vw, 75vh); }
+body.is-fullscreen #displayPanel.caption-off #timeDisplay.is-long { font-size: min(26vw, 75vh); }
+
+/* 操作ボタン：画面下部に重ねて表示。普段は隠す */
+body.is-fullscreen #controlButtons {
+  position: absolute;
+  left: 50%;
+  bottom: 1vh;
+  transform: translateX(-50%);
+  width: min(94vw, 960px);
+  grid-template-columns: repeat(5, 1fr);
+  gap: 1vw;
+  padding: 0;
+  background: none;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.2s, visibility 0.2s;
+}
+body.is-fullscreen.show-controls #controlButtons { visibility: visible; opacity: 1; }
+body.ui-simple.is-fullscreen #controlButtons { grid-template-columns: repeat(4, 1fr); }   /* シンプルは「モード」ボタンなし */
+body.is-fullscreen .btn {
+  height: 8vh;
+  min-height: 36px;
+  flex-direction: row;
+  gap: 0.4em;
+  font-size: clamp(11px, min(2.8vh, 1.7vw), 28px);
+  white-space: nowrap;
+}
+body.is-fullscreen .btn svg { width: 1.4em; height: 1.4em; flex: none; }
+body.is-fullscreen #btnFsExit { display: flex; }
+.btn-fs-exit { background: #000000; }
+.btn-fs-exit svg { fill: none; }
+
+</style>
+</head>
+<body class="ui-simple">
+
+<!-- ===== 統合パネル（表示・操作ボタン・設定を一体化。全体がリサイズ対象） ===== -->
+<div id="panelFrame">
+<div id="integratedPanel">
+
+  <!-- ===== 左：表示エリア ===== -->
+  <div id="mainArea">
+
+    <div id="displayPanel" class="caption-off">
+      <div id="timeDisplay">20:00</div>
+      <div id="modeLabel">発表</div>
+      <button type="button" id="btnFsEnter" title="全画面表示（F）" aria-label="全画面表示">
+        <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>
+      </button>
+    </div>
+
+    <div id="controlButtons">
+      <button type="button" id="btnStart" class="btn btn-start">
+        <svg width="64" height="64" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg><span>開始</span>
+      </button>
+      <button type="button" id="btnStop" class="btn btn-stop">
+        <svg width="64" height="64" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/></svg><span>停止</span>
+      </button>
+      <button type="button" id="btnMode" class="btn btn-mode">
+        <svg width="64" height="64" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h14l-4-4"/><path d="M20 15H6l4 4"/></svg><span>モード</span>
+      </button>
+      <button type="button" id="btnReset" class="btn btn-reset">
+        <svg width="64" height="64" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg><span>リセット</span>
+      </button>
+      <button type="button" id="btnFsExit" class="btn btn-fs-exit" title="全画面終了（Esc / F）">
+        <svg width="64" height="64" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg><span>全画面終了</span>
+      </button>
+    </div>
+
+    <div id="languageSelector">
+      <svg class="globe" width="34" height="34" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18M5 7.5h14M5 16.5h14"/></svg>
+      <label for="langSelect">Language:</label>
+      <select id="langSelect">
+        <option value="ja" selected>日本語</option>
+        <option value="en">English</option>
+        <option value="zh">中文</option>
+      </select>
+      <span class="divider">|</span>
+      <label class="caption-toggle">
+        <input type="checkbox" id="captionShow" checked><span>モード名を表示</span>
+      </label>
+      <span class="divider">|</span>
+      <label class="caption-toggle" title="有効なモードが0:00になると次の有効なモードを自動で開始します">
+        <input type="checkbox" id="throughMode"><span>スルーモード</span>
+      </label>
+    </div>
+
+  </div><!-- /#mainArea -->
+
+  <!-- ===== 右：設定エリア ===== -->
+  <div id="settingsPanel">
+
+    <div id="advancedSettings">
+
+    <section id="presentationSettings" class="settings-block mode-pres">
+      <div class="block-head">
+        <label class="mode-toggle" title="このモードを使用する"><input type="checkbox" id="presModeEnabled" checked></label>
+        <span class="mode-bar"></span>
+        <span class="mode-name">発表</span>
+        <span class="time-field">
+          <input type="number" id="presMin" min="0" max="99" value="12" aria-label="発表時間（分）"><span class="colon">:</span><input type="number" id="presSec" min="0" max="59" value="0" aria-label="発表時間（秒）">
+        </span>
+      </div>
+      <div class="bell-row">
+        <label class="check"><input type="checkbox" id="presPre1Enabled"><span>予鈴１</span></label><span class="sep">：</span>
+        <span class="time-field small"><input type="number" id="presPre1Min" min="0" max="99" value="1"><span class="colon">:</span><input type="number" id="presPre1Sec" min="0" max="59" value="0"></span><span class="mae">前</span>
+        <select id="presPre1Bell"><option value="1" selected>1鈴</option><option value="2">2鈴</option><option value="3">3鈴</option></select>
+      </div>
+      <div class="bell-row">
+        <label class="check"><input type="checkbox" id="presPre2Enabled"><span>予鈴２</span></label><span class="sep">：</span>
+        <span class="time-field small"><input type="number" id="presPre2Min" min="0" max="99" value="0"><span class="colon">:</span><input type="number" id="presPre2Sec" min="0" max="59" value="30"></span><span class="mae">前</span>
+        <select id="presPre2Bell"><option value="1">1鈴</option><option value="2" selected>2鈴</option><option value="3">3鈴</option></select>
+      </div>
+      <div class="bell-row">
+        <label class="check"><input type="checkbox" id="presEndEnabled"><span>終鈴</span></label><span class="sep">：</span>
+        <select id="presEndBell"><option value="1">1鈴</option><option value="2">2鈴</option><option value="3" selected>3鈴</option></select>
+      </div>
+    </section>
+
+    <section id="qaSettings" class="settings-block mode-qa">
+      <div class="block-head">
+        <label class="mode-toggle" title="このモードを使用する"><input type="checkbox" id="qaModeEnabled" checked></label>
+        <span class="mode-bar"></span>
+        <span class="mode-name">質疑応答</span>
+        <span class="time-field">
+          <input type="number" id="qaMin" min="0" max="99" value="8" aria-label="質疑応答時間（分）"><span class="colon">:</span><input type="number" id="qaSec" min="0" max="59" value="0" aria-label="質疑応答時間（秒）">
+        </span>
+      </div>
+      <div class="bell-row">
+        <label class="check"><input type="checkbox" id="qaPre1Enabled"><span>予鈴１</span></label><span class="sep">：</span>
+        <span class="time-field small"><input type="number" id="qaPre1Min" min="0" max="99" value="1"><span class="colon">:</span><input type="number" id="qaPre1Sec" min="0" max="59" value="0"></span><span class="mae">前</span>
+        <select id="qaPre1Bell"><option value="1" selected>1鈴</option><option value="2">2鈴</option><option value="3">3鈴</option></select>
+      </div>
+      <div class="bell-row">
+        <label class="check"><input type="checkbox" id="qaPre2Enabled"><span>予鈴２</span></label><span class="sep">：</span>
+        <span class="time-field small"><input type="number" id="qaPre2Min" min="0" max="99" value="0"><span class="colon">:</span><input type="number" id="qaPre2Sec" min="0" max="59" value="30"></span><span class="mae">前</span>
+        <select id="qaPre2Bell"><option value="1">1鈴</option><option value="2" selected>2鈴</option><option value="3">3鈴</option></select>
+      </div>
+      <div class="bell-row">
+        <label class="check"><input type="checkbox" id="qaEndEnabled"><span>終鈴</span></label><span class="sep">：</span>
+        <select id="qaEndBell"><option value="1">1鈴</option><option value="2">2鈴</option><option value="3" selected>3鈴</option></select>
+      </div>
+    </section>
+
+    <section id="disSettings" class="settings-block mode-dis">
+      <div class="block-head">
+        <label class="mode-toggle" title="このモードを使用する"><input type="checkbox" id="disModeEnabled" checked></label>
+        <span class="mode-bar"></span>
+        <span class="mode-name">内部討議</span>
+        <span class="time-field">
+          <input type="number" id="disMin" min="0" max="99" value="5" aria-label="内部討議時間（分）"><span class="colon">:</span><input type="number" id="disSec" min="0" max="59" value="0" aria-label="内部討議時間（秒）">
+        </span>
+      </div>
+      <div class="bell-row">
+        <label class="check"><input type="checkbox" id="disPre1Enabled"><span>予鈴１</span></label><span class="sep">：</span>
+        <span class="time-field small"><input type="number" id="disPre1Min" min="0" max="99" value="1"><span class="colon">:</span><input type="number" id="disPre1Sec" min="0" max="59" value="0"></span><span class="mae">前</span>
+        <select id="disPre1Bell"><option value="1" selected>1鈴</option><option value="2">2鈴</option><option value="3">3鈴</option></select>
+      </div>
+      <div class="bell-row">
+        <label class="check"><input type="checkbox" id="disPre2Enabled"><span>予鈴２</span></label><span class="sep">：</span>
+        <span class="time-field small"><input type="number" id="disPre2Min" min="0" max="99" value="0"><span class="colon">:</span><input type="number" id="disPre2Sec" min="0" max="59" value="30"></span><span class="mae">前</span>
+        <select id="disPre2Bell"><option value="1">1鈴</option><option value="2" selected>2鈴</option><option value="3">3鈴</option></select>
+      </div>
+      <div class="bell-row">
+        <label class="check"><input type="checkbox" id="disEndEnabled"><span>終鈴</span></label><span class="sep">：</span>
+        <select id="disEndBell"><option value="1">1鈴</option><option value="2">2鈴</option><option value="3" selected>3鈴</option></select>
+      </div>
+    </section>
+
+    </div><!-- /#advancedSettings -->
+
+    <!-- シンプルモードの設定（発表のみ。スルーモードON・モード名なし） -->
+    <div id="simpleSettings">
+      <div id="simpleSettingsBox">
+        <div class="simple-time-row">
+          <span>発表時間</span>
+          <span class="time-field">
+            <input type="number" id="sMin" min="0" max="99" value="20" aria-label="発表時間（分）"><span class="colon">:</span><input type="number" id="sSec" min="0" max="59" value="00" aria-label="発表時間（秒）">
+          </span>
+        </div>
+        <div class="bell-row" id="sPre1Row">
+          <label class="check"><input type="checkbox" id="sPre1Enabled" checked><span>予鈴１</span></label>
+          <span class="time-field small"><input type="number" id="sPre1Min" min="0" max="99" value="08"><span class="colon">:</span><input type="number" id="sPre1Sec" min="0" max="59" value="00"></span><span class="mae">前</span>
+          <select id="sPre1Bell"><option value="1" selected>1鈴</option><option value="2">2鈴</option><option value="3">3鈴</option></select>
+        </div>
+        <div class="bell-row is-off" id="sPre2Row">
+          <label class="check"><input type="checkbox" id="sPre2Enabled"><span>予鈴２</span></label>
+          <span class="time-field small"><input type="number" id="sPre2Min" min="0" max="99" value="02"><span class="colon">:</span><input type="number" id="sPre2Sec" min="0" max="59" value="00"></span><span class="mae">前</span>
+          <select id="sPre2Bell"><option value="1">1鈴</option><option value="2" selected>2鈴</option><option value="3">3鈴</option></select>
+        </div>
+        <div class="bell-row" id="sEndRow">
+          <label class="check"><input type="checkbox" id="sEndEnabled" checked><span>終鈴</span></label>
+          <select id="sEndBell"><option value="1">1鈴</option><option value="2" selected>2鈴</option><option value="3">3鈴</option></select>
+          <span class="note">（終了時）</span>
+        </div>
+      </div>
+    </div>
+
+    <p id="settingsError" role="alert"></p>
+    <div id="applyRow">
+      <div id="modeSwitch" role="group" aria-label="表示モードの切替">
+        <button type="button" id="btnUiSimple" aria-pressed="true">シンプル</button>
+        <button type="button" id="btnUiAdvanced" aria-pressed="false">アドバンスド</button>
+      </div>
+      <button type="button" id="btnApplySettings">設定反映</button>
+    </div>
+  </div><!-- /#settingsPanel -->
+
+  <div id="resizeHandle" title="ドラッグして統合パネルの大きさを変更"></div>
+</div><!-- /#integratedPanel -->
+</div><!-- /#panelFrame -->
+
+<script src="script.js?v=5.0"></script>
+</body>
+</html>
